@@ -1,0 +1,53 @@
+name: BL4S Step 1 Simulation
+
+on:
+  workflow_dispatch:
+    inputs:
+      events:
+        description: "Number of Monte Carlo events"
+        required: true
+        default: "200000"
+      porosity:
+        description: "Membrane porosity (0 to <1)"
+        required: true
+        default: "0.35"
+      cv:
+        description: "Thickness coefficient of variation"
+        required: true
+        default: "0.45"
+  push:
+    branches: ["main"]
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Step 1 simulation
+        run: |
+          EVENTS="${{ inputs.events }}"
+          POROSITY="${{ inputs.porosity }}"
+          CV="${{ inputs.cv }}"
+          python step1_sim.py \
+            --events "${EVENTS:-50000}" \
+            --porosity "${POROSITY:-0.35}" \
+            --cv "${CV:-0.45}" \
+            --plot step1_metrics.png
+
+      - name: Upload plot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bl4s-step1-results
+          path: step1_metrics.png
