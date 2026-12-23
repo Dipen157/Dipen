@@ -1,0 +1,4 @@
+Plaintext
+numpy
+scipy
+matplotlib
