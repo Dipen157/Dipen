@@ -15,4 +15,4 @@ A collection of physics problems, notes, solutions, and simulations.
 
 | Simulation | Code / Notebook | Description |
 | :--- | :--- | :--- |
-| Detector Saturation & Recovery (BL4S) | [saturation.py](simulations/saturation.py) | Modeling non-linear $N$-bunch response for CLEAR electron trains |
+| Detector Saturation & Recovery (BL4S) | [saturation.py](sim.py) | Modeling non-linear $N$-bunch response for CLEAR electron trains |
