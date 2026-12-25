@@ -15,4 +15,4 @@ A collection of physics problems, notes, solutions, and simulations.
 
 | Simulation | Code / Notebook | Description |
 | :--- | :--- | :--- |
-| Detector Saturation & Recovery (BL4S) | [saturation.py](sim.py) | Modeling non-linear $N$-bunch response for CLEAR electron trains |
+| multi-interface TR simulation (CBL4AS) | bl4s_stage1_foam_tr_sim-v3.html | Modeling non-linear $N$-bunch response for CLEAR electron trains |
