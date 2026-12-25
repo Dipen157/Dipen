@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BL4S Stage 1 Simulation — 3D Foam Transition Radiation & Cherenkov</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b33;
+      --panel-2: #192444;
+      --text: #e6ecf8;
+      --muted: #9fb0d0;
+      --accent: #58a6ff;
+      --accent-2: #3fb950;
+      --warn: #f2cc60;
+      --border: #2a3961;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #121a30, #0d1326);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+    header p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.85rem;
+      font-weight: 550;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #061024;
+      border-color: var(--accent);
+    }
+    button:hover { filter: brightness(1.08); }
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+      padding: 16px 24px 28px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 0.92rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .card h2 span.hint {
+      font-size: 0.74rem;
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+      color: #7e94be;
+    }
+    .ctrl {
+      margin-bottom: 10px;
+    }
+    .ctrl label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 3px;
+      color: var(--text);
+    }
+    .ctrl span.val {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 720px) {
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+    }
+    .kpi .k-label { font-size: 0.74rem; color: var(--muted); }
+    .kpi .k-val { font-size: 1.2rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .plots {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #0d1427;
+      border-radius: 8px;
+      border: 1px solid #223055;
+    }
+    #diagramCanvas {
+      cursor: grab;
+      touch-action: none;
+    }
+    #diagramCanvas:active {
+      cursor: grabbing;
+    }
+    .note {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>BL4S Stage 1 Simulator — 3D Multi-Interface TR &amp; Cherenkov in Foam</h1>
+      <p>Self-contained browser Monte Carlo toy model with interactive 3D pulse-to-hemisphere visualization</p>
+    </div>
+    <div class="actions">
+      <button class="primary" id="runBtn">Re-Run Simulation</button>
+      <button id="camResetBtn">Reset 3D View</button>
+      <button id="resetBtn">Reset Defaults</button>
+      <button id="csvBtn">Export CSV</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="card">
+      <h2>Beam &amp; Foam Parameters</h2>
+
+      <div class="ctrl">
+        <label>Lorentz factor &gamma; <span class="val" id="v_gamma">200</span></label>
+        <input type="range" id="gamma" min="5" max="1000" step="5" value="200" />
+      </div>
+      <div class="ctrl">
+        <label>Refractive index n<sub>liq</sub> <span class="val" id="v_nliq">1.333</span></label>
+        <input type="range" id="nliq" min="1.15" max="1.60" step="0.005" value="1.333" />
+      </div>
+      <div class="ctrl">
+        <label>Void fraction &phi; <span class="val" id="v_phi">0.65</span></label>
+        <input type="range" id="phi" min="0.05" max="0.95" step="0.02" value="0.65" />
+      </div>
+      <div class="ctrl">
+        <label>Cell thickness (mm) <span class="val" id="v_thick">50</span></label>
+        <input type="range" id="thick" min="10" max="150" step="5" value="50" />
+      </div>
+      <div class="ctrl">
+        <label>Mean bubble chord (&mu;m) <span class="val" id="v_bubble">400</span></label>
+        <input type="range" id="bubble" min="50" max="1500" step="25" value="400" />
+      </div>
+      <div class="ctrl">
+        <label>Scatter atten. len. (mm) <span class="val" id="v_atten">15</span></label>
+        <input type="range" id="atten" min="2" max="80" step="1" value="15" />
+      </div>
+      <div class="ctrl">
+        <label>Particles / pulse <span class="val" id="v_parts">500</span></label>
+        <input type="range" id="parts" min="50" max="2000" step="50" value="500" />
+      </div>
+      <div class="ctrl">
+        <label>Pulses in run <span class="val" id="v_pulses">160</span></label>
+        <input type="range" id="pulses" min="40" max="400" step="20" value="160" />
+      </div>
+      <div class="ctrl">
+        <label>TR gate eff. <span class="val" id="v_treff">0.25</span></label>
+        <input type="range" id="treff" min="0.01" max="0.80" step="0.01" value="0.25" />
+      </div>
+      <div class="ctrl">
+        <label>Cherenkov gate eff. <span class="val" id="v_ceff">0.03</span></label>
+        <input type="range" id="ceff" min="0.005" max="0.30" step="0.005" value="0.03" />
+      </div>
+      <div class="ctrl">
+        <label>Seed <span class="val" id="v_seed">42</span></label>
+        <input type="range" id="seed" min="1" max="999" step="1" value="42" />
+      </div>
+    </aside>
+
+    <main>
+      <div class="kpis">
+        <div class="kpi"><div class="k-label">Mean Interfaces / Pulse</div><div class="k-val" id="k_iface">-</div></div>
+        <div class="kpi"><div class="k-label">Mean TR (gated)</div><div class="k-val" id="k_tr" style="color:var(--accent-2)">-</div></div>
+        <div class="kpi"><div class="k-label">Mean Cherenkov (gated)</div><div class="k-val" id="k_cher" style="color:var(--accent)">-</div></div>
+        <div class="kpi"><div class="k-label">Threshold &beta;n<sub>liq</sub></div><div class="k-val" id="k_thresh" style="color:var(--warn)">-</div></div>
+      </div>
+
+      <div class="plots">
+        <div class="card">
+          <h2>
+            Interactive 3D Beamline Diagram — Pulse Shot Toward Foam Hemisphere
+            <span class="hint">Drag to rotate &bull; Scroll to zoom</span>
+          </h2>
+          <canvas id="diagramCanvas" width="960" height="420"></canvas>
+        </div>
+        <div class="card">
+          <h2>Pulse-by-Pulse Detected Counts (Stage 1)</h2>
+          <canvas id="pulseCanvas" width="960" height="300"></canvas>
+        </div>
+        <div class="card">
+          <h2>Void Fraction &phi; Sweep (Mean Gated Counts / Pulse)</h2>
+          <canvas id="sweepCanvas" width="960" height="290"></canvas>
+        </div>
+      </div>
+      <div class="note">
+        Pure HTML5 Canvas 3D projection (zero external libraries—works completely offline). Click <strong>Re-Run Simulation</strong> to fire a fresh pulse into the 3D bubble-filled foam hemisphere and watch Transition Radiation (green) and Cherenkov cone (blue) photons fan out in 3D onto the detector screen.
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function sampleNormal(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function sampleGamma(rng, shape, scale) {
+      if (shape < 1) {
+        const u = rng();
+        return sampleGamma(rng, shape + 1, scale) * Math.pow(u, 1 / shape);
+      }
+      const d = shape - 1 / 3;
+      const c = 1 / Math.sqrt(9 * d);
+      while (true) {
+        const x = sampleNormal(rng);
+        const v = 1 + c * x;
+        if (v <= 0) continue;
+        const v3 = v * v * v;
+        const u = rng();
+        if (u < 1 - 0.0331 * Math.pow(x, 4)) return d * v3 * scale;
+        if (Math.log(u) < 0.5 * x * x + d * (1 - v3 + Math.log(v3))) return d * v3 * scale;
+      }
+    }
+
+    function samplePoisson(rng, lambda) {
+      if (lambda <= 0) return 0;
+      if (lambda < 30) {
+        const L = Math.exp(-lambda);
+        let k = 0, p = 1;
+        do { k++; p *= rng(); } while (p > L);
+        return k - 1;
+      }
+      const c = lambda + Math.sqrt(lambda) * sampleNormal(rng);
+      return Math.max(0, Math.round(c));
+    }
+
+    function getParams() {
+      return {
+        gamma: +document.getElementById("gamma").value,
+        n_liq: +document.getElementById("nliq").value,
+        phi: +document.getElementById("phi").value,
+        thickness_m: +document.getElementById("thick").value * 1e-3,
+        mean_bubble_m: +document.getElementById("bubble").value * 1e-6,
+        atten_m: +document.getElementById("atten").value * 1e-3,
+        particles: +document.getElementById("parts").value,
+        n_pulses: +document.getElementById("pulses").value,
+        tr_eff: +document.getElementById("treff").value,
+        cher_eff: +document.getElementById("ceff").value,
+        seed: +document.getElementById("seed").value,
+        n_gas: 1.00027,
+        coherence_m: 2e-5,
+        tr_base: 0.08,
+        dark_bg: 15.0,
+        band_factor: 2 * Math.PI * (1 / 3.5e-7 - 1 / 6.5e-7)
+      };
+    }
+
+    function syncLabels() {
+      const map = [
+        ["gamma", "v_gamma", v => v],
+        ["nliq", "v_nliq", v => (+v).toFixed(3)],
+        ["phi", "v_phi", v => (+v).toFixed(2)],
+        ["thick", "v_thick", v => v],
+        ["bubble", "v_bubble", v => v],
+        ["atten", "v_atten", v => v],
+        ["parts", "v_parts", v => v],
+        ["pulses", "v_pulses", v => v],
+        ["treff", "v_treff", v => (+v).toFixed(2)],
+        ["ceff", "v_ceff", v => (+v).toFixed(3)],
+        ["seed", "v_seed", v => v]
+      ];
+      for (const [id, out, fmt] of map) {
+        document.getElementById(out).textContent = fmt(document.getElementById(id).value);
+      }
+    }
+
+    function simulatePulse(p, phiOverride, rng) {
+      const phi = phiOverride ?? p.phi;
+      const beta = Math.sqrt(Math.max(0, 1 - 1 / (p.gamma * p.gamma)));
+      const targetLiq = p.mean_bubble_m * (1 - phi) / Math.max(phi, 1e-3);
+
+      const segments = [];
+      let totalLen = 0;
+      let isGas = rng() < phi;
+      while (totalLen < p.thickness_m) {
+        const chord = isGas
+          ? sampleGamma(rng, 2.0, p.mean_bubble_m / 2.0)
+          : sampleGamma(rng, 1.5, targetLiq / 1.5);
+        const len = Math.min(chord, p.thickness_m - totalLen);
+        segments.push([isGas ? 0 : 1, len]);
+        totalLen += len;
+        isGas = !isGas;
+      }
+
+      const contrast = Math.pow((p.n_liq * p.n_liq - p.n_gas * p.n_gas) / (p.n_liq * p.n_liq + p.n_gas * p.n_gas), 2);
+      const gammaFactor = Math.log1p(p.gamma / 50) / Math.log1p(200 / 50);
+
+      let trRaw = 0, cherRaw = 0, nInterfaces = 0, depth = 0;
+      for (let i = 0; i < segments.length; i++) {
+        const [phase, len] = segments[i];
+        const rem = Math.max(0, p.thickness_m - (depth + 0.5 * len));
+        const surv = Math.exp(-rem / Math.max(p.atten_m, 1e-6));
+
+        if (i > 0 && segments[i - 1][0] !== phase) {
+          nInterfaces++;
+          const coh = 1 - Math.exp(-Math.max(len, 1e-9) / p.coherence_m);
+          trRaw += p.particles * p.tr_base * contrast * gammaFactor * coh * surv;
+        }
+        if (phase === 1 && beta * p.n_liq > 1.0) {
+          const sin2 = Math.max(0, 1 - 1 / Math.pow(beta * p.n_liq, 2));
+          const dNdx = (1 / 137.036) * p.band_factor * sin2;
+          cherRaw += p.particles * dNdx * len * surv;
+        }
+        depth += len;
+      }
+
+      const trDet = samplePoisson(rng, trRaw * p.tr_eff);
+      const cherDet = samplePoisson(rng, cherRaw * p.cher_eff);
+      const bgDet = samplePoisson(rng, p.dark_bg);
+      return { nInterfaces, trDet, cherDet, bgDet, totalDet: trDet + cherDet + bgDet };
+    }
+
+    function drawLineChart(canvas, series, xLabel, yLabel) {
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const pad = { l: 64, r: 22, t: 18, b: 44 };
+      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+      let maxY = 1;
+      for (const s of series) for (const v of s.data) if (v > maxY) maxY = v;
+      maxY *= 1.12;
+
+      ctx.strokeStyle = "#24345c";
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const y = pad.t + ph * (1 - g / 4);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+        ctx.fillStyle = "#9fb0d0";
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(Math.round(maxY * g / 4), pad.l - 8, y + 4);
+      }
+
+      ctx.textAlign = "center";
+      ctx.fillText(xLabel, pad.l + pw / 2, H - 8);
+      ctx.save();
+      ctx.translate(16, pad.t + ph / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(yLabel, 0, 0);
+      ctx.restore();
+
+      for (const s of series) {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        s.data.forEach((v, i) => {
+          const x = pad.l + (i / Math.max(1, s.data.length - 1)) * pw;
+          const y = pad.t + ph * (1 - v / maxY);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      let lx = pad.l + 10;
+      for (const s of series) {
+        ctx.fillStyle = s.color;
+        ctx.fillRect(lx, pad.t + 6, 14, 4);
+        ctx.fillStyle = "#e6ecf8";
+        ctx.textAlign = "left";
+        ctx.fillText(s.label, lx + 20, pad.t + 12);
+        lx += ctx.measureText(s.label).width + 40;
+      }
+    }
+
+    // ---- Interactive 3D Beamline & Hemisphere Projection ----
+    const diagCanvas = document.getElementById("diagramCanvas");
+    const dCtx = diagCanvas.getContext("2d");
+
+    let cam = { yaw: -0.58, pitch: 0.34, dist: 560, dragging: false, lx: 0, ly: 0 };
+    let animId = null;
+    let scene3D = {
+      params: null,
+      bubbles: [],
+      photons: [],
+      hits: [],
+      pulseX: -220,
+      spawned: false,
+      running: false
+    };
+
+    function project3D(x, y, z) {
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      // Rotate around Y axis (yaw)
+      const x1 = x * cy - z * sy;
+      const z1 = x * sy + z * cy;
+      // Rotate around X axis (pitch)
+      const y2 = y * cp - z1 * sp;
+      const z2 = y * sp + z1 * cp;
+      const fov = 560;
+      const dz = cam.dist + z2;
+      if (dz < 30) return null;
+      const scale = fov / dz;
+      return {
+        sx: diagCanvas.width * 0.5 + x1 * scale,
+        sy: diagCanvas.height * 0.52 - y2 * scale,
+        scale,
+        z: z2
+      };
+    }
+
+    function draw3DLine(a, b, color, width = 1, dash = []) {
+      const p1 = project3D(a[0], a[1], a[2]);
+      const p2 = project3D(b[0], b[1], b[2]);
+      if (!p1 || !p2) return;
+      dCtx.save();
+      dCtx.strokeStyle = color;
+      dCtx.lineWidth = width;
+      dCtx.setLineDash(dash);
+      dCtx.beginPath();
+      dCtx.moveTo(p1.sx, p1.sy);
+      dCtx.lineTo(p2.sx, p2.sy);
+      dCtx.stroke();
+      dCtx.restore();
+    }
+
+    function draw3DBox(cx, cy, cz, w, h, d, stroke, fill) {
+      const hw = w / 2, hh = h / 2, hd = d / 2;
+      const v = [
+        [cx - hw, cy - hh, cz - hd], [cx + hw, cy - hh, cz - hd],
+        [cx + hw, cy + hh, cz - hd], [cx - hw, cy + hh, cz - hd],
+        [cx - hw, cy - hh, cz + hd], [cx + hw, cy - hh, cz + hd],
+        [cx + hw, cy + hh, cz + hd], [cx - hw, cy + hh, cz + hd]
+      ];
+      const edges = [
+        [0,1],[1,2],[2,3],[3,0],
+        [4,5],[5,6],[6,7],[7,4],
+        [0,4],[1,5],[2,6],[3,7]
+      ];
+      if (fill) {
+        const faces = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[0,3,7,4],[1,2,6,5]];
+        const sorted = faces.map(f => {
+          const pts = f.map(i => project3D(v[i][0], v[i][1], v[i][2]));
+          const avgZ = pts.reduce((s, p) => s + (p ? p.z : 0), 0) / 4;
+          return { pts, avgZ };
+        }).sort((a, b) => b.avgZ - a.avgZ);
+        for (const face of sorted) {
+          if (face.pts.some(p => !p)) continue;
+          dCtx.fillStyle = fill;
+          dCtx.beginPath();
+          face.pts.forEach((p, idx) => idx === 0 ? dCtx.moveTo(p.sx, p.sy) : dCtx.lineTo(p.sx, p.sy));
+          dCtx.closePath();
+          dCtx.fill();
+        }
+      }
+      for (const [i, j] of edges) {
+        draw3DLine(v[i], v[j], stroke, 1.4);
+      }
+    }
+
+    function init3DBubbles(p) {
+      const rng = mulberry32(p.seed + 777);
+      const bubbles = [];
+      const R = 82;
+      const hx = 10; // flat face at x = hx, dome extends to +x
+      const count = Math.round(18 + p.phi * 46);
+      for (let i = 0; i < count; i++) {
+        // Rejection sample inside hemisphere x >= hx, (x-hx)^2 + y^2 + z^2 <= (R - br)^2
+        const br = 3.5 + rng() * (4.5 + 6.5 * (p.mean_bubble_m / 1.5e-3));
+        for (let tries = 0; tries < 20; tries++) {
+          const lx = rng() * (R - br - 3);
+          const ly = (rng() * 2 - 1) * (R - br - 3);
+          const lz = (rng() * 2 - 1) * (R - br - 3);
+          if (lx * lx + ly * ly + lz * lz <= (R - br - 3) * (R - br - 3)) {
+            bubbles.push({ x: hx + lx, y: ly, z: lz, r: Math.min(br, 11) });
+            break;
+          }
+        }
+      }
+      return bubbles;
+    }
+
+    function spawn3DPhotons(p) {
+      const rng = mulberry32(p.seed + Math.floor(Math.random() * 100000));
+      const beta = Math.sqrt(Math.max(0, 1 - 1 / (p.gamma * p.gamma)));
+      const aboveCher = beta * p.n_liq > 1.0;
+      const photons = [];
+      const hx = 10, R = 82;
+
+      // Transition radiation: narrow forward cone
+      const nTr = 42;
+      for (let i = 0; i < nTr; i++) {
+        const polar = rng() * 0.20;
+        const az = rng() * Math.PI * 2;
+        const speed = 5.0 + rng() * 1.4;
+        photons.push({
+          x: hx + 10 + rng() * (R - 20),
+          y: (rng() - 0.5) * 10,
+          z: (rng() - 0.5) * 10,
+          vx: Math.cos(polar) * speed,
+          vy: Math.sin(polar) * Math.cos(az) * speed,
+          vz: Math.sin(polar) * Math.sin(az) * speed,
+          color: "#3fb950",
+          alpha: 1.0,
+          alive: true
+        });
+      }
+
+      // Cherenkov radiation: hollow conical shell
+      if (aboveCher) {
+        const thetaC = Math.acos(Math.min(1, 1 / (beta * p.n_liq)));
+        const visCone = Math.min(0.62, Math.max(0.24, thetaC * 0.72));
+        const nCher = 54;
+        for (let i = 0; i < nCher; i++) {
+          const polar = visCone + (rng() - 0.5) * 0.08;
+          const az = rng() * Math.PI * 2;
+          const speed = 4.2 + rng() * 1.1;
+          photons.push({
+            x: hx + 12 + rng() * (R - 26),
+            y: (rng() - 0.5) * 8,
+            z: (rng() - 0.5) * 8,
+            vx: Math.cos(polar) * speed,
+            vy: Math.sin(polar) * Math.cos(az) * speed,
+            vz: Math.sin(polar) * Math.sin(az) * speed,
+            color: "#58a6ff",
+            alpha: 0.95,
+            alive: true
+          });
+        }
+      }
+      return photons;
+    }
+
+    function render3DScene() {
+      const p = scene3D.params;
+      if (!p) return;
+      const W = diagCanvas.width, H = diagCanvas.height;
+      dCtx.clearRect(0, 0, W, H);
+
+      const hx = 10, R = 82, detX = 210, emitX = -225;
+      const beta = Math.sqrt(Math.max(0, 1 - 1 / (p.gamma * p.gamma)));
+      const aboveCher = beta * p.n_liq > 1.0;
+
+      // Subtle floor reference grid at y = -95
+      const gy = -95;
+      for (let gx = -260; gx <= 260; gx += 40) {
+        draw3DLine([gx, gy, -140], [gx, gy, 140], "rgba(49, 70, 117, 0.35)", 1);
+      }
+      for (let gz = -140; gz <= 140; gz += 40) {
+        draw3DLine([-260, gy, gz], [260, gy, gz], "rgba(49, 70, 117, 0.35)", 1);
+      }
+
+      // Beam axis
+      draw3DLine([-240, 0, 0], [detX + 18, 0, 0], "rgba(121, 192, 255, 0.45)", 1.3, [6, 6]);
+
+      // Emitter block (3D box)
+      draw3DBox(emitX, 0, 0, 44, 48, 48, "#58a6ff", "rgba(31, 46, 82, 0.65)");
+      const eLbl = project3D(emitX, 42, 0);
+      if (eLbl) {
+        dCtx.fillStyle = "#e6ecf8";
+        dCtx.font = "12px sans-serif";
+        dCtx.textAlign = "center";
+        dCtx.fillText("BL4S Emitter", eLbl.sx, eLbl.sy);
+      }
+
+      // Foam hemisphere wireframe: flat entrance ring + latitude & longitude arcs
+      // Flat entrance circle at x = hx
+      dCtx.strokeStyle = "rgba(121, 192, 255, 0.75)";
+      dCtx.lineWidth = 2;
+      dCtx.beginPath();
+      for (let k = 0; k <= 40; k++) {
+        const a = (k / 40) * Math.PI * 2;
+        const pt = project3D(hx, R * Math.cos(a), R * Math.sin(a));
+        if (!pt) continue;
+        if (k === 0) dCtx.moveTo(pt.sx, pt.sy); else dCtx.lineTo(pt.sx, pt.sy);
+      }
+      dCtx.stroke();
+
+      // Longitude arcs along +x dome
+      for (let m = 0; m < 8; m++) {
+        const az = (m / 8) * Math.PI * 2;
+        dCtx.strokeStyle = "rgba(88, 166, 255, 0.32)";
+        dCtx.lineWidth = 1.1;
+        dCtx.beginPath();
+        for (let k = 0; k <= 20; k++) {
+          const el = (k / 20) * (Math.PI / 2);
+          const x = hx + R * Math.sin(el);
+          const r = R * Math.cos(el);
+          const pt = project3D(x, r * Math.cos(az), r * Math.sin(az));
+          if (!pt) continue;
+          if (k === 0) dCtx.moveTo(pt.sx, pt.sy); else dCtx.lineTo(pt.sx, pt.sy);
+        }
+        dCtx.stroke();
+      }
+      // Latitude rings
+      for (const frac of [0.32, 0.62, 0.85]) {
+        const x = hx + R * frac;
+        const r = R * Math.sqrt(1 - frac * frac);
+        dCtx.strokeStyle = "rgba(88, 166, 255, 0.25)";
+        dCtx.lineWidth = 1;
+        dCtx.beginPath();
+        for (let k = 0; k <= 36; k++) {
+          const a = (k / 36) * Math.PI * 2;
+          const pt = project3D(x, r * Math.cos(a), r * Math.sin(a));
+          if (!pt) continue;
+          if (k === 0) dCtx.moveTo(pt.sx, pt.sy); else dCtx.lineTo(pt.sx, pt.sy);
+        }
+        dCtx.stroke();
+      }
+
+      // 3D Bubbles (depth-sorted)
+      const projBubbles = scene3D.bubbles.map(b => {
+        const pt = project3D(b.x, b.y, b.z);
+        return pt ? { ...b, ...pt } : null;
+      }).filter(Boolean).sort((a, b) => b.z - a.z);
+
+      for (const b of projBubbles) {
+        const sr = Math.max(1.8, b.r * b.scale);
+        dCtx.beginPath();
+        dCtx.arc(b.sx, b.sy, sr, 0, Math.PI * 2);
+        dCtx.fillStyle = "rgba(210, 228, 255, 0.16)";
+        dCtx.fill();
+        dCtx.strokeStyle = "rgba(220, 236, 255, 0.42)";
+        dCtx.lineWidth = 0.9;
+        dCtx.stroke();
+      }
+
+      const hLbl = project3D(hx + R * 0.45, R + 16, 0);
+      if (hLbl) {
+        dCtx.fillStyle = "#9fb0d0";
+        dCtx.font = "12px sans-serif";
+        dCtx.textAlign = "center";
+        dCtx.fillText(`3D Foam Hemisphere (n=${p.n_liq.toFixed(3)}, φ=${p.phi.toFixed(2)})`, hLbl.sx, hLbl.sy);
+      }
+
+      // Detector plane (3D thin slab)
+      draw3DBox(detX, 0, 0, 10, 190, 190, "#3fb950", "rgba(36, 52, 92, 0.35)");
+      const dLbl = project3D(detX, 110, 0);
+      if (dLbl) {
+        dCtx.fillStyle = "#e6ecf8";
+        dCtx.font = "12px sans-serif";
+        dCtx.textAlign = "center";
+        dCtx.fillText("TR / Cherenkov Screen", dLbl.sx, dLbl.sy);
+      }
+
+      // Persistent hit markers on detector plane
+      for (const hit of scene3D.hits) {
+        const pt = project3D(detX - 5, hit.y, hit.z);
+        if (!pt) continue;
+        dCtx.globalAlpha = 0.72;
+        dCtx.beginPath();
+        dCtx.arc(pt.sx, pt.sy, Math.max(2, 3.2 * pt.scale), 0, Math.PI * 2);
+        dCtx.fillStyle = hit.color;
+        dCtx.fill();
+      }
+      dCtx.globalAlpha = 1.0;
+
+      // Beam pulse projectile with glowing trail
+      if (scene3D.pulseX <= hx + R + 18) {
+        const pHead = project3D(scene3D.pulseX, 0, 0);
+        const pTail = project3D(Math.max(emitX + 20, scene3D.pulseX - 55), 0, 0);
+        if (pHead && pTail) {
+          const grad = dCtx.createLinearGradient(pTail.sx, pTail.sy, pHead.sx, pHead.sy);
+          grad.addColorStop(0, "rgba(242, 204, 96, 0)");
+          grad.addColorStop(1, "rgba(242, 204, 96, 0.95)");
+          dCtx.strokeStyle = grad;
+          dCtx.lineWidth = Math.max(3, 7 * pHead.scale);
+          dCtx.beginPath();
+          dCtx.moveTo(pTail.sx, pTail.sy);
+          dCtx.lineTo(pHead.sx, pHead.sy);
+          dCtx.stroke();
+
+          dCtx.beginPath();
+          dCtx.arc(pHead.sx, pHead.sy, Math.max(3.5, 6.5 * pHead.scale), 0, Math.PI * 2);
+          dCtx.fillStyle = "#f2cc60";
+          dCtx.fill();
+          dCtx.strokeStyle = "#fff8d6";
+          dCtx.lineWidth = 1.5;
+          dCtx.stroke();
+        }
+      }
+
+      // Active 3D photons
+      for (const ph of scene3D.photons) {
+        if (!ph.alive) continue;
+        const pt = project3D(ph.x, ph.y, ph.z);
+        if (!pt) continue;
+        dCtx.globalAlpha = Math.max(0, ph.alpha);
+        dCtx.beginPath();
+        dCtx.arc(pt.sx, pt.sy, Math.max(1.8, 3.0 * pt.scale), 0, Math.PI * 2);
+        dCtx.fillStyle = ph.color;
+        dCtx.fill();
+      }
+      dCtx.globalAlpha = 1.0;
+
+      // HUD Legend
+      dCtx.font = "11px sans-serif";
+      dCtx.textAlign = "left";
+      dCtx.fillStyle = "#f2cc60"; dCtx.fillRect(16, 14, 12, 4);
+      dCtx.fillStyle = "#e6ecf8"; dCtx.fillText(`Beam Pulse (γ=${p.gamma})`, 34, 20);
+      dCtx.fillStyle = "#3fb950"; dCtx.fillRect(16, 30, 12, 4);
+      dCtx.fillStyle = "#e6ecf8"; dCtx.fillText("Transition Radiation (narrow cone)", 34, 36);
+      dCtx.fillStyle = "#58a6ff"; dCtx.fillRect(16, 46, 12, 4);
+      dCtx.fillStyle = "#e6ecf8"; dCtx.fillText(aboveCher ? "Cherenkov 3D Cone" : "Cherenkov (below threshold)", 34, 52);
+    }
+
+    function step3DAnimation() {
+      const p = scene3D.params;
+      const hx = 10, R = 82, detX = 210;
+      let stillActive = false;
+
+      if (scene3D.pulseX <= hx + R + 18) {
+        stillActive = true;
+        scene3D.pulseX += 6.0;
+        if (!scene3D.spawned && scene3D.pulseX >= hx + 14) {
+          scene3D.spawned = true;
+          scene3D.photons = spawn3DPhotons(p);
+        }
+      }
+
+      for (const ph of scene3D.photons) {
+        if (!ph.alive) continue;
+        stillActive = true;
+        ph.x += ph.vx;
+        ph.y += ph.vy;
+        ph.z += ph.vz;
+        if (ph.x >= detX - 5) {
+          if (Math.abs(ph.y) <= 95 && Math.abs(ph.z) <= 95) {
+            scene3D.hits.push({ y: ph.y, z: ph.z, color: ph.color });
+          }
+          ph.alive = false;
+        }
+        if (Math.abs(ph.y) > 150 || Math.abs(ph.z) > 150) {
+          ph.alpha -= 0.08;
+          if (ph.alpha <= 0.02) ph.alive = false;
+        }
+      }
+
+      render3DScene();
+      if (stillActive) {
+        animId = requestAnimationFrame(step3DAnimation);
+      } else {
+        scene3D.running = false;
+        animId = null;
+      }
+    }
+
+    function startPulseAnimation(p) {
+      if (animId) cancelAnimationFrame(animId);
+      scene3D = {
+        params: p,
+        bubbles: init3DBubbles(p),
+        photons: [],
+        hits: [],
+        pulseX: -225,
+        spawned: false,
+        running: true
+      };
+      animId = requestAnimationFrame(step3DAnimation);
+    }
+
+    // Orbit & zoom controls for the 3D canvas
+    diagCanvas.addEventListener("pointerdown", e => {
+      cam.dragging = true;
+      cam.lx = e.clientX;
+      cam.ly = e.clientY;
+      diagCanvas.setPointerCapture(e.pointerId);
+    });
+    diagCanvas.addEventListener("pointermove", e => {
+      if (!cam.dragging) return;
+      const dx = e.clientX - cam.lx;
+      const dy = e.clientY - cam.ly;
+      cam.lx = e.clientX;
+      cam.ly = e.clientY;
+      cam.yaw += dx * 0.008;
+      cam.pitch = Math.max(-1.25, Math.min(1.25, cam.pitch + dy * 0.008));
+      if (!scene3D.running) render3DScene();
+    });
+    diagCanvas.addEventListener("pointerup", () => { cam.dragging = false; });
+    diagCanvas.addEventListener("pointercancel", () => { cam.dragging = false; });
+    diagCanvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      cam.dist = Math.max(300, Math.min(950, cam.dist + e.deltaY * 0.4));
+      if (!scene3D.running) render3DScene();
+    }, { passive: false });
+
+    document.getElementById("camResetBtn").addEventListener("click", () => {
+      cam.yaw = -0.58;
+      cam.pitch = 0.34;
+      cam.dist = 560;
+      if (!scene3D.running) render3DScene();
+    });
+
+    let lastRows = [];
+
+    function runAll(animate = true) {
+      syncLabels();
+      const p = getParams();
+      const rng = mulberry32(p.seed);
+      const rows = [];
+      for (let i = 0; i < p.n_pulses; i++) {
+        const r = simulatePulse(p, null, rng);
+        rows.push({ pulse: i + 1, ...r });
+      }
+      lastRows = rows;
+
+      const mean = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+      const meanIface = mean(rows.map(r => r.nInterfaces));
+      const meanTr = mean(rows.map(r => r.trDet));
+      const meanCher = mean(rows.map(r => r.cherDet));
+      const beta = Math.sqrt(Math.max(0, 1 - 1 / (p.gamma * p.gamma)));
+
+      document.getElementById("k_iface").textContent = meanIface.toFixed(1);
+      document.getElementById("k_tr").textContent = meanTr.toFixed(1);
+      document.getElementById("k_cher").textContent = meanCher.toFixed(1);
+      document.getElementById("k_thresh").textContent = (beta * p.n_liq).toFixed(3);
+
+      drawLineChart(
+        document.getElementById("pulseCanvas"),
+        [
+          { label: "Cherenkov (gated)", color: "#58a6ff", data: rows.map(r => r.cherDet) },
+          { label: "TR + Dark BG (gated)", color: "#3fb950", data: rows.map(r => r.trDet + r.bgDet) }
+        ],
+        "Pulse index",
+        "Detected counts"
+      );
+
+      const phis = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+      const sweepCher = [], sweepTr = [];
+      for (const phi of phis) {
+        const tmp = [];
+        for (let k = 0; k < 60; k++) tmp.push(simulatePulse(p, phi, rng));
+        sweepCher.push(mean(tmp.map(r => r.cherDet)));
+        sweepTr.push(mean(tmp.map(r => r.trDet)));
+      }
+      drawLineChart(
+        document.getElementById("sweepCanvas"),
+        [
+          { label: "Mean Cherenkov (0.1–0.9 φ)", color: "#58a6ff", data: sweepCher },
+          { label: "Mean TR (0.1–0.9 φ)", color: "#3fb950", data: sweepTr }
+        ],
+        "Gas void fraction φ (0.1 to 0.9)",
+        "Mean detected counts / pulse"
+      );
+
+      if (animate) {
+        startPulseAnimation(p);
+      } else {
+        scene3D.params = p;
+        scene3D.bubbles = init3DBubbles(p);
+        if (!scene3D.running) render3DScene();
+      }
+    }
+
+    document.querySelectorAll("input[type=range]").forEach(el => el.addEventListener("input", () => runAll(false)));
+    document.getElementById("runBtn").addEventListener("click", () => runAll(true));
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      const defaults = { gamma: 200, nliq: 1.333, phi: 0.65, thick: 50, bubble: 400, atten: 15, parts: 500, pulses: 160, treff: 0.25, ceff: 0.03, seed: 42 };
+      for (const [id, v] of Object.entries(defaults)) document.getElementById(id).value = v;
+      runAll(true);
+    });
+    document.getElementById("csvBtn").addEventListener("click", () => {
+      const header = "pulse,interfaces,tr_det,cher_det,bg_det,total_det\n";
+      const body = lastRows.map(r => `${r.pulse},${r.nInterfaces},${r.trDet},${r.cherDet},${r.bgDet},${r.totalDet}`).join("\n");
+      const blob = new Blob([header + body], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "stage1_foam_tr_sim.csv";
+      a.click();
+    });
+
+    runAll(true);
+  </script>
+</body>
+</html>
