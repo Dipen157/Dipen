@@ -15,4 +15,4 @@ A collection of physics problems, notes, solutions, and simulations.
 
 | Simulation | Code / Notebook | Description |
 | :--- | :--- | :--- |
-| multi-interface TR simulation (CBL4AS) | bl4s_stage1_foam_tr_sim-v3.html | Modeling non-linear $N$-bunch response for CLEAR electron trains |
+| Multi-interface TR simulation (BL4S) | [Launch 3D App](https://<username>.github.io/<repo>/bl4s_stage1_foam_tr_sim-v3.html) / [Source](bl4s_stage1_foam_tr_sim-v3.html) | Modeling multi-interface transition radiation and Cherenkov response in foam (interactive 3D hemisphere) |
